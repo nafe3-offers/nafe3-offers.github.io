@@ -7,6 +7,7 @@ function api(q){return fetch(API+"?"+new URLSearchParams(q)).then(function(r){re
 function shopBtn(u){var a=el("a","b","اضغط هنا لصفحة المحل");a.href=u||"https://khalcode94.github.io/nafe3.links/";a.target="_blank";a.rel="noopener";return a}
 function render(r){app.innerHTML="";var q=el("div");q.id="qr";q.style.cssText="background:#fff;padding:10px;border-radius:10px;margin-bottom:6px";el("div","cd",r.code);if(r.coupon)el("div","l","✅ خصم "+r.pct+"% متسجل على رقمك، قوله للكاشير");var link=PAGE+(NEWINV?"?c=":"?j=")+encodeURIComponent(r.code);el("div","l","ابعت رابطك لحد 5 أشخاص");var cb=el("button",0,"إهداء خصم");if(r.invLeft===0){cb.disabled=true;cb.textContent="الدعوات خلصت";cb.style.opacity=".55";el("div","l","الدعوات خلصت — الكوبون لسه صالح بخصمه لحد "+(r.expiry||""))}cb.onclick=function(){if(r.invLeft===0)return;if(navigator.share){navigator.share({title:"إهداء خصم",text:"هدية خصم من نافع ستور، افتح الرابط وسجل لاستلام كودك",url:link}).catch(function(e){if(e.name!=="AbortError")copyGift()})}else copyGift()};function copyGift(){try{navigator.clipboard.writeText(link).then(function(){cb.textContent="تم نسخ رابط الهدية ✅"},function(){cb.textContent="انسخ رابط الهدية من تحت"})}catch(e){cb.textContent="انسخ رابط الهدية من تحت"}}el("div","l","صالح لحد "+r.expiry);var lu=el("a","l",link);lu.href=link;lu.style.cssText="word-break:break-all;color:#7dd3fc;display:block;margin-top:10px";var s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";s.onload=function(){try{var k=qrcode(0,"M");k.addData(link);k.make();q.innerHTML=k.createImgTag(6,2);q.firstChild.style.cssText="width:100%;max-width:260px;height:auto"}catch(e){q.style.display="none"}};s.onerror=function(){q.style.display="none"};document.head.appendChild(s);shopBtn()}
 function cpnView(i){app.innerHTML="";var st=i.state;if(st==="bad"){el("h1","bad","الكود غير صحيح");return}
+if(i.gift){giftView(i);return}
 el("div","l",i.store||"");
 if(st==="valid"){el("h1","ok","كوبون صالح ✅")}else if(st==="used"){el("h1","bad","مستخدم قبل كده")}else if(st==="expired"){el("h1","bad","منتهي")}else if(st==="off"){el("h1","bad","كوبون ملغي")}else{el("h1","bad","حاول تاني بعد شوية");return}
 el("div","cd",i.code);
@@ -17,6 +18,17 @@ if(st==="valid"){if(i.daysLeft>1)el("div","l","باقي "+i.daysLeft+" يوم ع
 var iv=i.inv;
 if(st==="valid"&&iv&&iv.state==="open"&&iv.left>0){inviteBlock(i,iv)}
 else{if(iv&&iv.state==="full")el("div","l","خلصت دعوات الكوبون — الكوبون لسه صالح بخصمه لحد "+(i.expiry||""));var pl=el("a","b","اضغط هنا لصفحة المحل");pl.href=i.portalUrl||"https://khalcode94.github.io/nafe3.links/";pl.target="_blank";pl.rel="noopener"}}
+function giftView(i){var st=i.state,g=i.gift;app.innerHTML="";el("div","l",i.store||"");
+if(st==="valid"){el("h1","ok","🎁 كوبون هدية")}else if(st==="used"){el("h1","bad","الكوبون ده اتستخدم قبل كده")}else if(st==="expired"){el("h1","bad","الكوبون منتهي")}else if(st==="off"){el("h1","bad","كوبون ملغي")}else{el("h1","bad","حاول تاني بعد شوية");return}
+el("div","cd",i.code);el("div","l big","هديتك: "+g.name+(g.qty>1?" × "+g.qty:""));
+if(g.buyName)el("div","l","بشرط شراء "+(g.buyQty>1?g.buyQty+" × ":"")+g.buyName);
+if(i.expiry)el("div","l","ينتهي: "+i.expiry);
+if(st!=="valid"){shopBtn(i.portalUrl);return}
+if(i.bound){el("div","l","الكوبون ده محفوظ على رقم عميل. اعرض رقمك للكاشير وهتلاقيه قدامه.");shopBtn(i.portalUrl);return}
+var f=el("div");el("div","l","اكتب اسمك ورقم موبايلك عشان نحفظ الهدية على رقمك",f);
+var n=el("input",0,null,f);n.id="n";n.placeholder="الاسم";n.maxLength=60;var ph=el("input",0,null,f);ph.id="p";ph.type="tel";ph.placeholder="رقم الموبايل";ph.maxLength=16;
+var go=el("button",0,"احفظ الهدية على رقمي",f);go.id="go";var m=el("div");m.id="m";
+go.onclick=function(){go.disabled=true;m.textContent="...";ni({wl:"claim",q:i.code,n:n.value,p:ph.value}).then(function(r){go.disabled=false;if(r.ok){f.style.display="none";m.className="ok";m.textContent=r.msg;shopBtn(i.portalUrl)}else{m.className="bad";m.textContent=r.msg||"حصلت مشكلة"}}).catch(function(){go.disabled=false;m.className="bad";m.textContent="حصلت مشكلة، حاول تاني"})}}
 function inviteBlock(i,iv){el("div","l","امسح الكود واعزم "+iv.left+" من أصحابك");
 var ivl=PAGE+"?c="+encodeURIComponent(i.code),ivq=el("div");ivq.style.cssText="background:#fff;padding:10px;border-radius:10px;margin:10px auto;max-width:280px";
 var s3=document.createElement("script");s3.src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";s3.onload=function(){try{var k=qrcode(0,"M");k.addData(ivl);k.make();ivq.innerHTML=k.createImgTag(6,2);ivq.firstChild.style.cssText="width:100%;max-width:240px;height:auto"}catch(e){ivq.style.display="none"}};s3.onerror=function(){ivq.style.display="none"};document.head.appendChild(s3);
