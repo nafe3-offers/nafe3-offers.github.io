@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>فاتورة - نافع ستور</title>
+<style>
+  :root{--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--gold:#b8860b;--ok:#0f766e;--bg:#eef1f5}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",Tahoma,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  .wrap{max-width:640px;margin:0 auto;padding:12px 10px 90px}
+  .card{background:#fff;border-radius:14px;box-shadow:0 2px 14px rgba(15,23,42,.10);overflow:hidden}
+  .hd{background:linear-gradient(135deg,#111827,#1f2937);color:#fff;padding:16px 16px 14px;position:relative}
+  .hd h1{margin:0;font-size:19px;letter-spacing:.2px}
+  .hd .sub{font-size:12px;opacity:.75;margin-top:4px}
+  .hd .no{position:absolute;left:16px;right:auto;top:14px;text-align:left;font-size:12px;line-height:1.7;opacity:.9}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px 16px;border-bottom:1px dashed var(--line);font-size:13px}
+  .meta b{font-weight:600}
+  .meta .k{color:var(--mut);font-size:11.5px;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 10px;text-align:right;border-bottom:1px solid #f1f5f9}
+  th{background:#f8fafc;color:var(--mut);font-weight:600;font-size:11.5px}
+  td.num,th.num{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  .tot{padding:12px 16px;background:#fbfdff;border-top:1px solid var(--line)}
+  .tot .row{display:flex;justify-content:space-between;font-size:13.5px;padding:3px 0}
+  .tot .row.big{font-size:16px;font-weight:700;border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
+  .tot .row.paid{color:var(--ok)}
+  .tot .row.due{color:#b91c1c;font-weight:700}
+  .notes{padding:10px 16px;font-size:12.5px;color:var(--mut);border-top:1px dashed var(--line)}
+  .ft{padding:12px 16px 16px;text-align:center;font-size:12px;color:var(--mut)}
+  .ft .brand{color:var(--gold);font-weight:700;font-size:13px}
+  .bar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);
+    padding:9px 10px;display:flex;gap:8px;justify-content:center;box-shadow:0 -2px 12px rgba(15,23,42,.06)}
+  button{flex:1;max-width:200px;border:0;border-radius:10px;padding:11px 8px;font-size:13.5px;font-weight:600;
+    font-family:inherit;background:#111827;color:#fff;cursor:pointer}
+  button.ghost{background:#f1f5f9;color:#111827}
+  button:active{transform:translateY(1px)}
+  .err{margin:40px auto;max-width:420px;background:#fff;border-radius:14px;padding:22px;text-align:center;
+    font-size:14px;color:#b91c1c;box-shadow:0 2px 14px rgba(15,23,42,.1)}
+  @media print{
+    body{background:#fff}
+    .wrap{padding:0;max-width:none}
+    .card{box-shadow:none;border-radius:0}
+    .bar{display:none}
+    .hd{background:#111827 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap"></div>
+<div class="bar" id="bar" style="display:none">
+  <button class="ghost" onclick="window.print()">🖨️ طباعة</button>
+  <button onclick="saveImage()">📷 حفظ صورة</button>
+</div>
+<script>
+(function(){
+  "use strict";
+  function b64d(s){
+    s=String(s||"").replace(/-/g,"+").replace(/_/g,"/");
+    while(s.length%4) s+="=";
+    var bin=atob(s), out="";
+    for(var i=0;i<bin.length;i++) out+="%"+("00"+bin.charCodeAt(i).toString(16)).slice(-2);
+    return decodeURIComponent(out);
+  }
+  function num(v){v=parseFloat(v);return isFinite(v)?v:0}
+  function money(v){
+    v=num(v);
+    var s=v.toFixed(2).replace(/\.00$/,"");
+    return s.replace(/\B(?=(\d{3})+(?!\d))/g,",");
+  }
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+
+  var raw="";
+  try{ raw=decodeURIComponent((location.hash||"").replace(/^#/,"")); }catch(e){ raw=(location.hash||"").slice(1); }
+  if(!raw){ try{ var q=new URLSearchParams(location.search); raw=q.get("d")||q.get("i")||""; }catch(e){} }
+
+  var D=null;
+  if(raw){
+    try{ D=JSON.parse(b64d(raw)); }catch(e){ try{ D=JSON.parse(raw); }catch(e2){ D=null; } }
+  }
+  if(!D || typeof D!=="object"){
+    document.getElementById("wrap").innerHTML='<div class="err">الرابط غير مكتمل أو تالف.<br>اطلب الرابط من المحل مرة أخرى.</div>';
+    return;
+  }
+
+  var shop=D.s||"نافع ستور";
+  var invNo=D.n||"";
+  var date=D.d||"";
+  var cust=D.c||"";
+  var phone=D.p||"";
+  var items=Array.isArray(D.it)?D.it:[];
+  var notes=D.nt||"";
+
+  var rows=[], sub=0;
+  items.forEach(function(it){
+    if(!it) return;
+    var name, qty, price, disc;
+    if(Array.isArray(it)){ name=it[0]; qty=num(it[1])||1; price=num(it[2]); disc=num(it[3]); }
+    else { name=it.name||it.n; qty=num(it.qty||it.q)||1; price=num(it.price||it.p); disc=num(it.discount||it.d); }
+    var line=qty*price-disc;
+    sub+=line;
+    rows.push({name:name||"",qty:qty,price:price,disc:disc,line:line});
+  });
+
+  var total=(D.t!==undefined&&D.t!==null)?num(D.t):sub;
+  var paid=(D.pd!==undefined&&D.pd!==null)?num(D.pd):total;
+  var due=(D.r!==undefined&&D.r!==null)?num(D.r):(total-paid);
+
+  function h(s){return esc(s)}
+
+  var html='<div class="card">';
+  html+='<div class="hd"><h1>'+h(shop)+'</h1><div class="sub">فاتورة بيع</div>';
+  if(invNo||date){
+    html+='<div class="no">';
+    if(invNo) html+='<div>رقم: '+h(invNo)+'</div>';
+    if(date) html+='<div>'+h(date)+'</div>';
+    html+='</div>';
+  }
+  html+='</div>';
+
+  if(cust||phone){
+    html+='<div class="meta">';
+    if(cust) html+='<div><span class="k">العميل</span><b>'+h(cust)+'</b></div>';
+    if(phone) html+='<div><span class="k">الهاتف</span><b dir="ltr">'+h(phone)+'</b></div>';
+    html+='</div>';
+  }
+
+  if(rows.length){
+    html+='<table><thead><tr><th>الصنف</th><th class="num">الكمية</th><th class="num">السعر</th><th class="num">الإجمالي</th></tr></thead><tbody>';
+    rows.forEach(function(r){
+      html+='<tr><td>'+h(r.name)+'</td><td class="num">'+h(money(r.qty))+'</td><td class="num">'+h(money(r.price))+'</td><td class="num">'+h(money(r.line))+'</td></tr>';
+    });
+    html+='</tbody></table>';
+  }
+
+  html+='<div class="tot">';
+  html+='<div class="row big"><span>الإجمالي</span><span>'+money(total)+' ج.م</span></div>';
+  html+='<div class="row paid"><span>المدفوع</span><span>'+money(paid)+' ج.م</span></div>';
+  if(Math.abs(due)>0.009) html+='<div class="row due"><span>المتبقي</span><span>'+money(due)+' ج.م</span></div>';
+  html+='</div>';
+
+  if(notes) html+='<div class="notes">'+h(notes)+'</div>';
+  html+='<div class="ft"><div class="brand">'+h(shop)+'</div>شكراً لتعاملكم معنا 🌟</div>';
+  html+='</div>';
+
+  document.getElementById("wrap").innerHTML=html;
+  document.title="فاتورة "+(invNo?invNo+" ":"")+"- "+shop;
+  if(rows.length||invNo) document.getElementById("bar").style.display="flex";
+
+  window.__INV={shop:shop,no:invNo,date:date,cust:cust,phone:phone,rows:rows,total:total,paid:paid,due:due,notes:notes};
+
+  window.saveImage=function(){
+    try{
+      var I=window.__INV;
+      var W=760, pad=34, rowH=40;
+      var headH=132;
+      var custH=(I.cust||I.phone)?46:0;
+      var tblH=I.rows.length?(52+I.rows.length*rowH):0;
+      var totH=16+34+30+26+(Math.abs(I.due)>0.009?26:0)+(I.notes?34:0);
+      var footH=64;
+      var H=headH+custH+tblH+totH+footH;
+      var c=document.createElement("canvas");
+      var dpr=Math.min(3,Math.max(2,window.devicePixelRatio||2));
+      c.width=W*dpr; c.height=H*dpr;
+      var x=c.getContext("2d"); x.scale(dpr,dpr);
+      x.direction="rtl"; x.textAlign="right"; x.textBaseline="alphabetic";
+      var F='"Segoe UI",Tahoma,Arial,sans-serif';
+      function T(t,px,weight,color,align,xx,yy){
+        x.font=(weight||"400")+" "+px+"px "+F; x.fillStyle=color||"#0f172a";
+        x.textAlign=align||"right"; x.fillText(t,xx,yy);
+      }
+      function L(x1,y1,x2,y2,color,w){x.beginPath();x.strokeStyle=color;x.lineWidth=w||1;x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke()}
+      x.fillStyle="#ffffff"; x.fillRect(0,0,W,H);
+      var g=x.createLinearGradient(0,0,W,headH); g.addColorStop(0,"#111827"); g.addColorStop(1,"#1f2937");
+      x.fillStyle=g; x.fillRect(0,0,W,headH);
+      T(I.shop,30,"700","#ffffff","right",W-pad,62);
+      T("فاتورة بيع",17,"400","rgba(255,255,255,.78)","right",W-pad,90);
+      var yy=52;
+      if(I.no){ T("رقم: "+I.no,15,"600","#ffffff","left",pad,yy); yy+=24; }
+      if(I.date){ T(I.date,14,"400","rgba(255,255,255,.85)","left",pad,yy); }
+      var y=headH+32;
+      if(I.cust||I.phone){
+        if(I.cust) T("العميل: "+I.cust,16,"600","#0f172a","right",W-pad,y);
+        if(I.phone) T(I.phone,15,"400","#64748b","left",pad,y);
+        y+=14; L(pad,y,W-pad,y,"#e2e8f0",1); y+=28;
+      }
+      if(I.rows.length){
+        x.fillStyle="#f8fafc"; x.fillRect(pad-8,y-26,W-2*(pad-8),44);
+        var cName=W-pad, cQty=250, cPrice=430, cLine=560;
+        T("الصنف",14,"600","#64748b","right",cName,y);
+        T("الكمية",14,"600","#64748b","center",cQty,y);
+        T("السعر",14,"600","#64748b","center",cPrice,y);
+        T("الإجمالي",14,"600","#64748b","center",cLine,y);
+        y+=30;
+        I.rows.forEach(function(r){
+          var nm=String(r.name||"");
+          if(nm.length>34) nm=nm.slice(0,33)+"…";
+          T(nm,15,"400","#0f172a","right",cName,y);
+          T(money(r.qty),15,"400","#334155","center",cQty,y);
+          T(money(r.price),15,"400","#334155","center",cPrice,y);
+          T(money(r.line),15,"600","#0f172a","center",cLine,y);
+          y+=18; L(pad,y-6,W-pad,y-6,"#f1f5f9",1); y+=22;
+        });
+      }
+      y+=16;
+      L(pad,y,W-pad,y,"#e2e8f0",1); y+=36;
+      T("الإجمالي",20,"700","#0f172a","right",W-pad,y); T(money(I.total)+" ج.م",20,"700","#0f172a","left",pad,y); y+=30;
+      T("المدفوع",16,"400","#0f766e","right",W-pad,y); T(money(I.paid)+" ج.م",16,"400","#0f766e","left",pad,y); y+=26;
+      if(Math.abs(I.due)>0.009){ T("المتبقي",17,"700","#b91c1c","right",W-pad,y); T(money(I.due)+" ج.م",17,"700","#b91c1c","left",pad,y); y+=26; }
+      if(I.notes){ y+=8; T(String(I.notes).slice(0,120),13,"400","#64748b","right",W-pad,y); }
+      var fy=y+34;
+      L(pad,fy-22,W-pad,fy-22,"#e2e8f0",1);
+      T(I.shop,15,"700","#b8860b","right",W-pad,fy+8);
+      T("شكراً لتعاملكم معنا",13,"400","#64748b","left",pad,fy+8);
+      var used=Math.min(H,Math.round(fy+30));
+      var out=document.createElement("canvas"); out.width=c.width; out.height=Math.round(used*dpr);
+      out.getContext("2d").drawImage(c,0,0,c.width,Math.round(used*dpr),0,0,c.width,Math.round(used*dpr));
+      var url=out.toDataURL("image/png"); window.__lastPNG=url;
+      var a=document.createElement("a");
+      a.href=url; a.download="invoice-"+String(I.no||"nafe3").replace(/[^\w\-]+/g,"_")+".png";
+      document.body.appendChild(a); a.click(); a.remove();
+    }catch(e){
+      alert("تعذر إنشاء الصورة على هذا المتصفح. استخدم زر الطباعة ثم حفظ كصورة.");
+    }
+  };
+})();
+</script>
+</body>
+</html>
